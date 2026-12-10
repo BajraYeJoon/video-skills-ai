@@ -1,4 +1,4 @@
-name: Voice test (Chatterbox vs Kokoro samples)
+name: Voice test (Chatterbox calm variants)
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
 jobs:
   voice:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -16,34 +16,72 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Chatterbox (open-source ElevenLabs alternative)
+      - name: Install Chatterbox + Kokoro (for calm reference voice)
         run: |
           pip install -q --upgrade pip
-          pip install -q chatterbox-tts torchaudio
-          python3 -c "import chatterbox; print('chatterbox OK')"
+          pip install -q chatterbox-tts torchaudio "kokoro>=0.9.4" soundfile
+          python3 -c "import chatterbox, kokoro; print('tts deps OK')"
 
-      - name: Generate voice samples (am_adam-style narration lines)
+      - name: Generate calm voice samples (low exaggeration, optional calm ref)
         run: |
           mkdir -p voice_samples
           cat > gen_voice.py <<'PY'
           import torchaudio as ta
           from chatterbox.tts import ChatterboxTTS
+          import inspect
+
+          # 1) Calm reference clip: slow Kokoro am_adam reading a calm paragraph.
+          #    Chatterbox clones its timbre/pacing character, re-rendered naturally.
+          ref_path = "voice_samples/ref_calm_kokoro.wav"
+          try:
+              from kokoro import KPipeline
+              import soundfile as sf
+              import numpy as np
+              pipe = KPipeline(lang_code='a')
+              ref_text = "Your wall is not one wall. It is three thin layers, each doing a quiet job. Breathe with me, and look at each one, one at a time."
+              chunks = []
+              for _, _, audio in pipe(ref_text, voice='am_adam', speed=0.85):
+                  chunks.append(audio)
+              audio = np.concatenate(chunks) if len(chunks) > 1 else chunks[0]
+              sf.write(ref_path, audio, 24000)
+              print("ref saved", ref_path)
+              has_ref = True
+          except Exception as e:
+              print("ref generation failed, calm-params only:", e)
+              has_ref = False
+
           model = ChatterboxTTS.from_pretrained("cpu")
+          print("generate params:", list(inspect.signature(model.generate).parameters))
+
           lines = {
-            "sample1_hook": "If you shot a bullet at ancient armor, some people think it could actually stop the impact.",
-            "sample2_twist": "But plate armor was never designed for this. It was designed for swords.",
-            "sample3_payoff": "So a bullet would have no trouble going right through. Ancient armour was never bulletproof.",
+            "hook": "Your wall is not one wall. It is three layers, each doing a different job.",
+            "twist": "But plate armour was never designed for bullets. It was designed for swords, long before guns existed.",
+            "payoff": "So a bullet would have no trouble going right through. Ancient armour was never bulletproof.",
           }
+
+          def gen(text, **kw):
+              try:
+                  return model.generate(text, **kw)
+              except TypeError as e:
+                  print("param fallback:", e)
+                  return model.generate(text)
+
           for name, text in lines.items():
-              wav = model.generate(text)
-              ta.save(f"voice_samples/{name}.wav", wav, model.sr)
-              print("made", name)
+              # B: calm params, no ref (low exaggeration = soothing, not commanding)
+              wav = gen(text, exaggeration=0.35, cfg_weight=0.3, temperature=0.7)
+              ta.save(f"voice_samples/calm_{name}.wav", wav, model.sr)
+              print("made calm", name)
+              # C: calm params + calm reference timbre
+              if has_ref:
+                  wav = gen(text, audio_prompt_path=ref_path, exaggeration=0.35, cfg_weight=0.3, temperature=0.7)
+                  ta.save(f"voice_samples/calmref_{name}.wav", wav, model.sr)
+                  print("made calmref", name)
           PY
           python3 gen_voice.py
           ls -lh voice_samples/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: voice-samples-chatterbox
+          name: voice-samples-chatterbox-calm
           path: voice_samples/*.wav
           retention-days: 30
