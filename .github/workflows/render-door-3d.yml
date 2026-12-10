@@ -29,7 +29,8 @@ on:
       voice:
         description: 'Kokoro male voice'
         type: choice
-        options: [am_adam, am_michael, am_onxy, am_eric]
+        # verified against hexgrad/Kokoro-82M voices/ (am_onxy never existed -> 404)
+        options: [am_adam, am_michael, am_onyx, am_eric, am_liam, am_fenrir, am_echo, am_puck]
         default: am_adam
 
 jobs:
