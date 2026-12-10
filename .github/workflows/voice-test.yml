@@ -1,4 +1,4 @@
-name: Voice test (Chatterbox calm variants)
+name: Voice test (Dia emotional TTS)
 
 on:
   workflow_dispatch:
@@ -16,72 +16,39 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Chatterbox + Kokoro (for calm reference voice)
+      - name: Install Dia (transformers main) + torch CPU
         run: |
           pip install -q --upgrade pip
-          pip install -q chatterbox-tts torchaudio "kokoro>=0.9.4" soundfile
-          python3 -c "import chatterbox, kokoro; print('tts deps OK')"
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "git+https://github.com/huggingface/transformers.git" soundfile
+          python3 -c "from transformers import DiaProcessor, DiaForConditionalGeneration; print('dia deps OK')"
 
-      - name: Generate calm voice samples (low exaggeration, optional calm ref)
+      - name: Generate emotional samples (Dia 1.6B, [S1] dialogue format)
         run: |
           mkdir -p voice_samples
-          cat > gen_voice.py <<'PY'
-          import torchaudio as ta
-          from chatterbox.tts import ChatterboxTTS
-          import inspect
-
-          # 1) Calm reference clip: slow Kokoro am_adam reading a calm paragraph.
-          #    Chatterbox clones its timbre/pacing character, re-rendered naturally.
-          ref_path = "voice_samples/ref_calm_kokoro.wav"
-          try:
-              from kokoro import KPipeline
-              import soundfile as sf
-              import numpy as np
-              pipe = KPipeline(lang_code='a')
-              ref_text = "Your wall is not one wall. It is three thin layers, each doing a quiet job. Breathe with me, and look at each one, one at a time."
-              chunks = []
-              for _, _, audio in pipe(ref_text, voice='am_adam', speed=0.85):
-                  chunks.append(audio)
-              audio = np.concatenate(chunks) if len(chunks) > 1 else chunks[0]
-              sf.write(ref_path, audio, 24000)
-              print("ref saved", ref_path)
-              has_ref = True
-          except Exception as e:
-              print("ref generation failed, calm-params only:", e)
-              has_ref = False
-
-          model = ChatterboxTTS.from_pretrained("cpu")
-          print("generate params:", list(inspect.signature(model.generate).parameters))
-
+          cat > gen_dia.py <<'PY'
+          import torch, soundfile as sf
+          from transformers import DiaProcessor, DiaForConditionalGeneration
+          proc = DiaProcessor.from_pretrained("nari-labs/Dia-1.6B-0626")
+          model = DiaForConditionalGeneration.from_pretrained("nari-labs/Dia-1.6B-0626").to("cpu")
           lines = {
-            "hook": "Your wall is not one wall. It is three layers, each doing a different job.",
-            "twist": "But plate armour was never designed for bullets. It was designed for swords, long before guns existed.",
-            "payoff": "So a bullet would have no trouble going right through. Ancient armour was never bulletproof.",
+            "dia_hook": "[S1] Your wall is not one wall. It is three layers, each doing a different quiet job.",
+            "dia_twist": "[S1] But plate armour was never made for bullets. It was made for swords, long before guns existed.",
+            "dia_payoff": "[S1] So a bullet would have no trouble going right through. Ancient armour was never bulletproof.",
           }
-
-          def gen(text, **kw):
-              try:
-                  return model.generate(text, **kw)
-              except TypeError as e:
-                  print("param fallback:", e)
-                  return model.generate(text)
-
           for name, text in lines.items():
-              # B: calm params, no ref (low exaggeration = soothing, not commanding)
-              wav = gen(text, exaggeration=0.35, cfg_weight=0.3, temperature=0.7)
-              ta.save(f"voice_samples/calm_{name}.wav", wav, model.sr)
-              print("made calm", name)
-              # C: calm params + calm reference timbre
-              if has_ref:
-                  wav = gen(text, audio_prompt_path=ref_path, exaggeration=0.35, cfg_weight=0.3, temperature=0.7)
-                  ta.save(f"voice_samples/calmref_{name}.wav", wav, model.sr)
-                  print("made calmref", name)
+              inputs = proc(text=[text], return_tensors="pt")
+              with torch.no_grad():
+                  out = model.generate(**inputs, max_new_tokens=1024)
+              audio = out.squeeze().cpu().numpy()
+              sf.write(f"voice_samples/{name}.wav", audio, 44100)
+              print("made", name, len(audio)/44100, "s")
           PY
-          python3 gen_voice.py
+          python3 gen_dia.py
           ls -lh voice_samples/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: voice-samples-chatterbox-calm
+          name: voice-samples-dia
           path: voice_samples/*.wav
           retention-days: 30
