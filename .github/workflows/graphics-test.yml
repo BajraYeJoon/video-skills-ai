@@ -1,0 +1,63 @@
+name: Graphics test (textures + Zach stills)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  zach-stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: whatif_armor/package-lock.json
+      - name: Install deps + Chromium + ffmpeg
+        working-directory: whatif_armor
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Render stills
+        working-directory: whatif_armor
+        env:
+          GL: swiftshader
+        run: node render.mjs stills 1.5,4.5,14,28,31 stills_out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graphics-test-zach-stills
+          path: whatif_armor/stills_out/*.png
+          retention-days: 30
+
+  blender-diorama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender xvfb
+          blender --version | head -2
+      - name: Render textured diorama frames
+        env:
+          SAMPLES: '32'
+          OUTPUT_DIR: ${{ github.workspace }}/diorama_frames
+        run: |
+          xvfb-run -a blender -b --factory-startup -noaudio \
+            -P blender_diorama_test.py \
+            -o ${{ github.workspace }}/diorama_frames/frame_ \
+            -f 1 -f 60 -f 120
+          ls -lh diorama_frames/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graphics-test-blender-diorama
+          path: diorama_frames/*.png
+          retention-days: 30
