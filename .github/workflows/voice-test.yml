@@ -52,3 +52,28 @@ jobs:
           name: voice-samples-dia
           path: voice_samples/*.wav
           retention-days: 30
+
+  edge-tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate Edge TTS samples (free neural voices, natural prosody)
+        run: |
+          pip install -q edge-tts
+          mkdir -p voice_samples_edge
+          for V in en-US-ChristopherNeural en-US-GuyNeural en-US-JennyNeural; do
+            edge-tts --voice "$V" --rate=-8% --file paw_proto/script.txt --write-media "voice_samples_edge/${V}.mp3"
+            echo "made $V"
+          done
+          ls -lh voice_samples_edge/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-samples-edge
+          path: voice_samples_edge/*.mp3
+          retention-days: 30

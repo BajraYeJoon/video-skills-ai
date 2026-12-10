@@ -220,12 +220,15 @@ const chestD=dmesh(new THREE.SphereGeometry(0.34,10,8), CREAM, 0,0.55,-0.38); ch
 const headD=dmesh(new THREE.SphereGeometry(0.30,12,9), TAN, 0,1.02,-0.52);
 const snout=dmesh(new THREE.BoxGeometry(0.26,0.20,0.30), CREAM, 0,0.94,-0.78);
 const nose=dmesh(new THREE.SphereGeometry(0.07,8,6), flatMat(0x2b2320), 0,0.99,-0.94);
+const dogLegs=[];
 [-1,1].forEach(s=>{
   const ear=dmesh(new THREE.ConeGeometry(0.11,0.34,6), BROWN, s*0.20,1.22,-0.45);
   ear.rotation.z=s*-0.35;
   const eye=dmesh(new THREE.SphereGeometry(0.045,8,6), flatMat(0x241a12), s*0.13,1.08,-0.76);
   const legF=dmesh(new THREE.CylinderGeometry(0.075,0.09,0.5,7), TAN, s*0.20,0.25,-0.42);
   const legB=dmesh(new THREE.CylinderGeometry(0.09,0.11,0.42,7), TAN, s*0.28,0.22,0.38);
+  legF.userData.phase = s>0 ? 0 : Math.PI; legB.userData.phase = s>0 ? Math.PI : 0;
+  dogLegs.push(legF, legB);
 });
 const tail=dmesh(new THREE.CylinderGeometry(0.045,0.07,0.55,7), TAN, 0,0.62,0.62);
 tail.rotation.x=0.9;
@@ -243,10 +246,65 @@ scene.add(sun);
 const fill=new THREE.DirectionalLight(0xd6e8ff, 0.5); fill.position.set(7,5,9); scene.add(fill);
 
 window.ready = Promise.resolve(true);
+// human legs arriving at the door (story anchor for the sniff)
+const human = new THREE.Group(); scene.add(human);
+const pantsMat = flatMat(0x2c3448), shoeMat = flatMat(0xe8e2d4);
+[-0.14,0.14].forEach(x=>{
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,0.95,8), pantsMat);
+  leg.position.set(x,0.48,0); leg.castShadow=true; human.add(leg);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.09,0.30), shoeMat);
+  shoe.position.set(x,0.05,-0.05); shoe.castShadow=true; human.add(shoe);
+});
+human.position.set(-0.3,0,-1.9);
+const dogStart = new THREE.Vector3(1.7,0,1.6);
+const dogEnd = new THREE.Vector3(0.55,0,-0.55);
+const yawWalk = Math.atan2(-(dogEnd.x-dogStart.x), -(dogEnd.z-dogStart.z));
+// scent particles around dog nose
+const scentCount=70;
+const scentPos=new Float32Array(scentCount*3);
+const scentSeed=[];
+for(let i=0;i<scentCount;i++){ scentSeed.push([Math.random()*6.28, Math.random(), Math.random()]); }
+const scentGeo=new THREE.BufferGeometry();
+scentGeo.setAttribute('position', new THREE.BufferAttribute(scentPos,3));
+const scentMat=new THREE.PointsMaterial({color:0xffd94d,size:0.09,transparent:true,opacity:0.85});
+const scent=new THREE.Points(scentGeo,scentMat); scene.add(scent);
+const clamp01=(x)=>Math.max(0,Math.min(1,x));
+const smooth01=(x)=>{ x=clamp01(x); return x*x*(3-2*x); };
+
 window.renderAt = (t)=>{
+  // human walks in from door during 4-9s, then stands
+  const hw = smooth01((t-4)/5);
+  human.position.set(-0.3+hw*0.55, Math.abs(Math.sin(t*7))*0.04*(hw<1?1:0), -1.9+hw*1.15);
+  // dog: idle -> turn+walk to human (5-15s) -> sniff bursts + tail wag (15s+)
+  const w = smooth01((t-5)/10);
+  dog.position.lerpVectors(dogStart, dogEnd, w);
+  const walking = (t>5 && t<15) ? 1 : 0;
+  dog.position.y = walking ? Math.abs(Math.sin(t*9))*0.045 : 0;
+  const yawIdle = 2.75;
+  dog.rotation.y = yawIdle + (yawWalk-yawIdle)*w;
+  dogLegs.forEach(leg=>{ leg.rotation.x = walking ? Math.sin(t*9+leg.userData.phase)*0.55 : 0; });
+  const sniffPhase = (tt)=>{ const u=((tt%3)+3)%3; return u<1.4 ? Math.sin(u/1.4*Math.PI) : 0; };
+  const sniff = t>13 ? sniffPhase(t) : 0;
+  dog.rotation.x = sniff*0.28;
+  dog.position.y += sniff*0.03;
+  tail.rotation.z = t>13 ? Math.sin(t*14)*0.55 : Math.sin(t*2)*0.08;
+  // scent motes swirl near nose when sniffing
+  const arr = scentGeo.attributes.position.array;
+  const nose = new THREE.Vector3(0,1.0,-0.95).applyEuler(dog.rotation).add(dog.position);
+  for(let i=0;i<scentCount;i++){
+    const sd=scentSeed[i];
+    const ang=sd[0]+t*1.5, rad=0.12+sd[1]*0.4*(0.4+sniff);
+    arr[i*3]=nose.x+Math.cos(ang)*rad;
+    arr[i*3+1]=nose.y+Math.sin(t*2+sd[2]*6)*0.12;
+    arr[i*3+2]=nose.z+Math.sin(ang)*rad;
+  }
+  scentGeo.attributes.position.needsUpdate=true;
+  scentMat.opacity = 0.25+0.65*clamp01(sniff+ (walking?0.3:0));
+  // camera: wide -> slow push toward dog+human payoff framing
   const drift = Math.sin(t*0.45)*0.7;
-  camera.position.set(6.8+drift, 3.4, 10.5);
-  camera.lookAt(0.2, 1.2, -1.2);
+  const push = smooth01((t-14)/8);
+  camera.position.set(6.8+drift-push*1.6, 3.4-push*0.9, 10.5-push*2.2);
+  camera.lookAt(0.2+push*0.3, 1.2-push*0.35, -1.2+push*0.5);
   renderer.render(scene,camera);
 };
 window.renderAt(0);

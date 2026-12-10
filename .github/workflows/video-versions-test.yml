@@ -1,0 +1,65 @@
+name: Video versions test (Zack 3D vs Paw 2D styles)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  zack3d-stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: paw_proto/package-lock.json
+      - name: Install deps + Chromium
+        working-directory: paw_proto
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Render Zack 3D stills (dog sniff timeline)
+        working-directory: paw_proto
+        env:
+          GL: swiftshader
+        run: node render.mjs stills 2,16,30 stills_out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version-zack3d-stills
+          path: paw_proto/stills_out/*.png
+          retention-days: 30
+
+  paw2d-stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: paw2d/package-lock.json
+      - name: Install deps + Chromium
+        working-directory: paw2d
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Render Paw 2D stills (polygon story timeline)
+        working-directory: paw2d
+        env:
+          GL: swiftshader
+        run: node render.mjs stills 2,16,30 stills_out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version-paw2d-stills
+          path: paw2d/stills_out/*.png
+          retention-days: 30

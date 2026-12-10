@@ -1,0 +1,140 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c" width="720" height="1280"></canvas>
+<script>
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+let seed=11; const rnd=()=>{seed=(seed*16807)%2147483647; return seed/2147483647;};
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const sm=x=>{x=clamp01(x); return x*x*(3-2*x);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+// precomputed scenery
+const flowers=[]; for(let i=0;i<40;i++) flowers.push([rnd()*720, 900+rnd()*340, ['#ffd94d','#ff7ab0','#ffffff','#ff8a4d'][i%4]]);
+const tufts=[]; for(let i=0;i<70;i++) tufts.push([rnd()*720, 880+rnd()*380]);
+const treePos=[[-40,560,1.3],[80,620,1.0],[640,580,1.4],[560,660,0.9]];
+
+function poly(pts,fill){ g.fillStyle=fill; g.beginPath(); pts.forEach((p,i)=> i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.closePath(); g.fill(); }
+function ellipse(x,y,rx,ry,fill){ g.fillStyle=fill; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fill(); }
+
+function drawDog(x,y,walkPh,sniff,wagT,flip){
+  g.save(); g.translate(x,y); g.scale(flip,1);
+  const legSwing = walkPh!==null ? Math.sin(walkPh)*16 : 0;
+  // tail
+  g.strokeStyle='#c98d4a'; g.lineWidth=13; g.lineCap='round';
+  g.beginPath(); g.moveTo(88,-96); g.quadraticCurveTo(118,-130+Math.sin(wagT*14)*10, 128,-166+Math.sin(wagT*14)*16); g.stroke();
+  // body
+  ellipse(0,-78,98,58,'#d9a05b');
+  ellipse(-6,-66,70,42,'#e8bc7c');
+  // legs
+  g.strokeStyle='#d9a05b'; g.lineWidth=17;
+  [[-58,-30+legSwing],[ -38,-30-legSwing],[56,-30-legSwing],[78,-30+legSwing]].forEach(p=>{
+    g.beginPath(); g.moveTo(p[0],-52); g.lineTo(p[0]+(p[1]+30)*0.4, 0); g.stroke();
+  });
+  // head group (sniff dip rotates around neck)
+  g.save(); g.translate(-84,-118); g.rotate(sniff*0.35);
+  ellipse(0,0,46,40,'#d9a05b');
+  // snout
+  poly([[-38,-6],[-84,2],[-84,22],[-36,26]],'#f2ddba');
+  ellipse(-84,10,8,7,'#2b2320');
+  // ear
+  poly([[6,-34],[30,-30],[20,8],[2,-2]],'#8a5a30');
+  // eye
+  ellipse(-18,-8,6,7,'#241a12');
+  g.restore();
+  // collar
+  g.strokeStyle='#c23b3b'; g.lineWidth=9;
+  g.beginPath(); g.arc(-72,-104,34,0.5,2.4); g.stroke();
+  g.restore();
+}
+
+window.renderAt=(t)=>{
+  // sky
+  const sky=g.createLinearGradient(0,0,0,1280);
+  sky.addColorStop(0,'#2b6fe0'); sky.addColorStop(0.5,'#6fb1ff'); sky.addColorStop(0.75,'#bfe0ff'); sky.addColorStop(1,'#ffe9c4');
+  g.fillStyle=sky; g.fillRect(0,0,720,1280);
+  // sun + glow
+  g.fillStyle='rgba(255,233,168,0.45)'; g.beginPath(); g.arc(110,170,86,0,7); g.fill();
+  g.fillStyle='#fff2c8'; g.beginPath(); g.arc(110,170,48,0,7); g.fill();
+  // clouds
+  g.fillStyle='#ffffff';
+  [[500,150,1.2],[180,250,0.8],[620,300,0.9]].forEach(c=>{
+    ellipse(c[0],c[1],84*c[2],30*c[2],'#ffffff'); ellipse(c[0]-56*c[2],c[1]+8,52*c[2],22*c[2],'#ffffff'); ellipse(c[0]+60*c[2],c[1]+6,56*c[2],24*c[2],'#ffffff');
+  });
+  // far mountains
+  const ridge1=[]; for(let i=0;i<=8;i++) ridge1.push([i*95, 520-Math.abs(Math.sin(i*1.8+0.7))*190]);
+  poly([[-20,560],...ridge1,[740,560]],'#7d94c4');
+  ridge1.forEach(p=>{ if(p[1]<420) poly([[p[0]-26,p[1]+52],[p[0],p[1]],[p[0]+26,p[1]+52]],'#ffffff'); });
+  // hills
+  const hill=g.createLinearGradient(0,500,0,1280);
+  hill.addColorStop(0,'#6da844'); hill.addColorStop(1,'#4a7a30');
+  g.fillStyle=hill; g.beginPath(); g.moveTo(0,1280); g.lineTo(0,720);
+  g.quadraticCurveTo(240,600,480,700); g.quadraticCurveTo(620,760,720,700); g.lineTo(720,1280); g.closePath(); g.fill();
+  // trees
+  treePos.forEach(tp=>{
+    const [x,y,s]=tp;
+    g.fillStyle='#6e4526'; g.fillRect(x-9*s,y,18*s,86*s);
+    poly([[x-62*s,y+16],[x,y-130*s],[x+62*s,y+16]],'#3f7a34');
+    poly([[x-48*s,y-44],[x,y-168*s],[x+48*s,y-44]],'#4c8a3a');
+  });
+  // house (left-center)
+  const hx=70, hy=560;
+  g.fillStyle='#8a5a33'; g.fillRect(hx,hy,430,300);
+  g.fillStyle='rgba(0,0,0,0.13)'; for(let r=0;r<5;r++) g.fillRect(hx,hy+r*60,430,5);
+  poly([[hx-36,hy+6],[hx+215,hy-150],[hx+466,hy+6]],'#6e453c');
+  g.fillStyle='#7a4f42'; poly([[hx-36,hy+6],[hx+215,hy-150],[hx+215,hy-118],[hx-4,hy+6]]);
+  g.fillStyle='#ffca66'; g.fillRect(hx+52,hy+80,92,92); g.fillRect(hx+250,hy+80,92,92);
+  g.fillStyle='#6e4526'; g.fillRect(hx+262,hy+150,84,210);
+  g.fillStyle='#d9a94d'; g.beginPath(); g.arc(hx+326,hy+256,9,0,7); g.fill();
+  g.fillStyle='#cbb9a0'; g.fillRect(hx-12,hy+298,454,26);
+  // path
+  poly([[300,1280],[400,1280],[330,860],[290,860]],'#9a7a52');
+  poly([[322,1280],[372,1280],[336,860],[318,860]],'#86683f');
+  // fence
+  g.fillStyle='#7d502c';
+  [150,300,450,600].forEach(x=>g.fillRect(x-9,760,18,150));
+  g.fillRect(40,820,660,16); g.fillRect(40,880,660,14);
+  // flowers + tufts
+  flowers.forEach(f=>{ g.fillStyle=f[2]; g.beginPath(); g.arc(f[0],f[1],6,0,7); g.fill(); });
+  g.strokeStyle='#3f6628'; g.lineWidth=3;
+  tufts.forEach(p=>{ g.beginPath(); g.moveTo(p[0],p[1]); g.lineTo(p[0]-7,p[1]-22); g.moveTo(p[0],p[1]); g.lineTo(p[0]+2,p[1]-28); g.stroke(); });
+
+  // human legs walk in from door (4-9s), then stand on path
+  const hw=sm((t-4)/5);
+  const hx2=lerp(330,360,hw), hy2=lerp(880,930,hw);
+  if(t>3.5){
+    const bob = hw<1&&t>4 ? Math.abs(Math.sin(t*7))*6 : 0;
+    g.fillStyle='#2c3448';
+    g.fillRect(hx2-26,hy2-120+bob,20,120); g.fillRect(hx2+8,hy2-120-bob*0.5,20,120);
+    g.fillStyle='#e8e2d4'; g.fillRect(hx2-30,hy2-8+bob,30,14); g.fillRect(hx2+6,hy2-8-bob*0.5,30,14);
+  }
+  // dog choreography: idle by fence -> walk to human (5-15s) -> sniff bursts
+  const w=sm((t-5)/10);
+  const dx=lerp(600,470,w), dy=lerp(985,955,w)+ (t>5&&t<15?Math.abs(Math.sin(t*9))*5:0);
+  const walking = (t>5&&t<15) ? t*9 : null;
+  const sniffU=((t%3)+3)%3; const sniff = t>13 && sniffU<1.4 ? Math.sin(sniffU/1.4*Math.PI) : 0;
+  drawDog(dx,dy,walking,sniff,t,1);
+  // scent swirls near nose while sniffing
+  if(sniff>0.05){
+    g.strokeStyle='rgba(255,217,77,'+(0.35+0.55*sniff)+')'; g.lineWidth=5; g.lineCap='round';
+    for(let i=0;i<3;i++){
+      const phase=t*2.2+i*1.1;
+      g.beginPath(); g.arc(dx-150+Math.sin(phase)*14, dy-120+Math.cos(phase*1.3)*16, 16+i*9, phase, phase+2.1); g.stroke();
+    }
+  }
+  // tail-heart payoff ping at end (>=28s): small golden ring pulse at dog
+  if(t>28){
+    const u=((t-28)%1.6)/1.6;
+    g.strokeStyle='rgba(255,200,60,'+(0.8*(1-u))+')'; g.lineWidth=6;
+    g.beginPath(); g.arc(dx,dy-110,40+u*90,0,7); g.stroke();
+  }
+  // caption band (script beats)
+  const caps=[[0,'Why does your dog sniff you?'],[4.5,'You are a walking newspaper'],[9,'Clothes carry stories'],[14,'Where you went. Who you met.'],[20,'Mood sweat smells different'],[26,'A welcome home, in one sniff'],[31,'He is reading you.']];
+  let cap=''; for(const c of caps){ if(t>=c[0]) cap=c[1]; }
+  if(cap){ g.font='800 44px Arial, sans-serif'; g.textAlign='center';
+    g.fillStyle='rgba(0,0,0,0.35)'; g.fillText(cap,362,1144);
+    g.fillStyle='#ffffff'; g.fillText(cap,360,1140); }
+};
+window.ready=Promise.resolve(true);
+window.renderAt(0);
+</script>
+</body></html>
