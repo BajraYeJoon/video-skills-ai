@@ -20,7 +20,10 @@ def texmat(name, c1, c2, scale=6.0, rough=0.9):
     return m
 
 scene=bpy.context.scene
-scene.render.engine='BLENDER_EEVEE_NEXT'
+try:
+    scene.render.engine='BLENDER_EEVEE_NEXT'
+except TypeError:
+    scene.render.engine='BLENDER_EEVEE'  # Blender 5.0 renamed enum
 scene.render.resolution_x,scene.render.resolution_y=RES_X,RES_Y; scene.render.resolution_percentage=100
 scene.render.fps=24; scene.frame_start,scene.frame_end=1,120
 scene.render.image_settings.file_format='PNG'; scene.render.filepath=os.path.join(OUT,"frame_")

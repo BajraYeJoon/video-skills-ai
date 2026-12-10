@@ -49,7 +49,10 @@ def smooth(obj):
     for p in obj.data.polygons: p.use_smooth = True
 
 scene = bpy.context.scene
-scene.render.engine = 'BLENDER_EEVEE_NEXT'
+try:
+    scene.render.engine='BLENDER_EEVEE_NEXT'
+except TypeError:
+    scene.render.engine='BLENDER_EEVEE'  # Blender 5.0 renamed enum
 scene.render.resolution_x, scene.render.resolution_y = RES_X, RES_Y
 scene.render.resolution_percentage = 100
 scene.render.fps = FPS
