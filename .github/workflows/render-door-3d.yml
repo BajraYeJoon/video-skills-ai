@@ -55,7 +55,7 @@ jobs:
         run: |
           python3 audio/tts_kokoro.py
           python3 audio/assemble_real_sfx.py script.json audio/sfx.wav
-          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 audio/vo.wav audio/sfx.wav
+          for f in audio/vo.wav audio/sfx.wav; do echo "== $f"; ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 "$f"; done
       - name: Render Blender frames (Eevee, headless, Xvfb)
         env:
           RESOLUTION: ${{ inputs.resolution }}
