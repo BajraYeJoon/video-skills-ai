@@ -1,0 +1,93 @@
+name: Media stack test (HyperFrames + Openverse SFX + OpenHiggsfield)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  hyperframes-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: HyperFrames CLI version + scaffold check
+        continue-on-error: true
+        run: |
+          npx -y hyperframes --version 2>&1 | head -5
+          mkdir -p hf_demo && cd hf_demo
+          npx -y hyperframes init . --non-interactive 2>&1 | tail -5 || true
+          ls -la | head -15
+      - name: Render demo if scaffold produced a composition
+        continue-on-error: true
+        working-directory: hf_demo
+        run: |
+          if [ -f package.json ]; then
+            npm install --no-audit --no-fund 2>&1 | tail -2
+            npx hyperframes render 2>&1 | tail -15 || true
+          fi
+          find . -name "*.mp4" -not -path "./node_modules/*" | head -5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyperframes-demo-output
+          path: hf_demo/**/*.mp4
+          retention-days: 14
+          if-no-files-found: ignore
+
+  openverse-sfx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch CC0 SFX from Openverse Audio API (no key)
+        run: |
+          mkdir -p sfx_test
+          for Q in "dog bark" "door slam" "whoosh" "birds chirping"; do
+            slug=$(echo "$Q" | tr ' ' '_')
+            curl -sS -H "User-Agent: qurious-media-test/1.0" \
+              "https://api.openverse.org/v1/audio/?q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$Q")&license=cc0&page_size=3" \
+              -o "sfx_test/${slug}.json"
+            python3 - "$slug" <<'PY'
+          import json,sys,urllib.request
+          slug=sys.argv[1]
+          d=json.load(open(f"sfx_test/{slug}.json"))
+          print(slug, "count:", d.get("result_count"))
+          for i,r in enumerate(d.get("results",[])[:2]):
+              print(" ", r["title"][:60], "|", r.get("license"))
+              try:
+                  urllib.request.urlretrieve(r["url"], f"sfx_test/{slug}_{i}.mp3")
+              except Exception as e:
+                  print("  download failed:", e)
+          PY
+          done
+          ls -lh sfx_test/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openverse-sfx-samples
+          path: sfx_test/
+          retention-days: 14
+
+  openhiggsfield-logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: OpenHiggsfield pipeline logic test (mocked providers, $0)
+        working-directory: openhiggsfield
+        run: |
+          node scripts/test-story-films.mjs 2>&1 | tail -5
+      - name: Live generation cost note
+        run: |
+          echo "Live generation needs user keys (fal.ai FAL_KEY secret or Higgsfield key/secret in app vault)."
+          echo "Recommended plan estimate from OpenHiggsfield test harness: ~$4.8 per 6-scene film."
+          echo "This job only proves orchestration logic with fakes — no paid requests made."
