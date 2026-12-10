@@ -1,0 +1,49 @@
+name: Voice test (Chatterbox vs Kokoro samples)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Chatterbox (open-source ElevenLabs alternative)
+        run: |
+          pip install -q --upgrade pip
+          pip install -q chatterbox-tts torchaudio
+          python3 -c "import chatterbox; print('chatterbox OK')"
+
+      - name: Generate voice samples (am_adam-style narration lines)
+        run: |
+          mkdir -p voice_samples
+          cat > gen_voice.py <<'PY'
+          import torchaudio as ta
+          from chatterbox.tts import ChatterboxTTS
+          model = ChatterboxTTS.from_pretrained("cpu")
+          lines = {
+            "sample1_hook": "If you shot a bullet at ancient armor, some people think it could actually stop the impact.",
+            "sample2_twist": "But plate armor was never designed for this. It was designed for swords.",
+            "sample3_payoff": "So a bullet would have no trouble going right through. Ancient armour was never bulletproof.",
+          }
+          for name, text in lines.items():
+              wav = model.generate(text)
+              ta.save(f"voice_samples/{name}.wav", wav, model.sr)
+              print("made", name)
+          PY
+          python3 gen_voice.py
+          ls -lh voice_samples/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-samples-chatterbox
+          path: voice_samples/*.wav
+          retention-days: 30
