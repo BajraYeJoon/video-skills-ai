@@ -40,7 +40,7 @@ jobs:
               inputs = proc(text=[text], return_tensors="pt")
               with torch.no_grad():
                   out = model.generate(**inputs, max_new_tokens=1024)
-              audio = out.squeeze().cpu().numpy()
+              audio = out.squeeze().cpu().float().numpy().astype("float32")
               sf.write(f"voice_samples/{name}.wav", audio, 44100)
               print("made", name, len(audio)/44100, "s")
           PY
