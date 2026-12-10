@@ -49,7 +49,7 @@ bg=world.node_tree.nodes["Background"]; bg.inputs[0].default_value=(0.45,0.65,0.
 def P(*parts): return os.path.join(ASSETS,*parts)
 brick_diff, brick_nor = P("brick_4_diff_1k.jpg"), P("brick_4_nor_gl_1k.jpg")
 grass_diff, grass_nor = P("grass_ground_diff_1k.jpg"), P("grass_ground_nor_gl_1k.jpg")
-BRICK = imgmat("BrickReal", brick_diff, brick_nor, 2.0) if os.path.exists(brick_diff) else texmat("BrickProc",(0.45,0.18,0.10),(0.68,0.32,0.18),14)
+BRICK = imgmat("BrickReal", brick_diff, brick_nor, 6.0) if os.path.exists(brick_diff) else texmat("BrickProc",(0.45,0.18,0.10),(0.68,0.32,0.18),14)
 GRASS = imgmat("GrassReal", grass_diff, grass_nor, 7.0, 1.0) if os.path.exists(grass_diff) else texmat("GrassProc",(0.16,0.38,0.12),(0.35,0.58,0.20),9)
 CONC=texmat("Concrete",(0.55,0.56,0.58),(0.74,0.74,0.76),5)
 INSUL=texmat("Insulation",(0.85,0.62,0.10),(0.98,0.78,0.25),7)
@@ -73,10 +73,16 @@ box("LayerInsulation",(0,-1.08,2.0),(4.5,0.22,3.1),INSUL)
 box("LayerConcrete",(0,-0.86,2.0),(4.5,0.20,3.1),CONC)
 for i,x in enumerate([-1.35,1.35]): box(f"Window{i}",(x,-1.48,2.4),(1.05,0.08,1.15),DARK)
 box("Door",(0,-1.48,1.15),(0.95,0.08,1.9),WOOD)
-# proper pitched roof: prism via rotated slabs meeting at ridge + gable triangles skipped (slabs overlap ridge)
-for i,(x,rz) in enumerate([(-1.28,math.radians(42)),(1.28,math.radians(-42))]):
-    box(f"Roof{i}",(x,0.5,4.15),(3.1,4.3,0.16),texmat(f"Roof{i}m",(0.20,0.24,0.34),(0.32,0.38,0.52),10),rot=(0,rz,0))
-box("Chimney",(1.55,1.0,4.6),(0.55,0.55,1.5),BRICK)
+# proper pitched roof: triangular prism (ridge along Y)
+def prism(name, cx, cy, z_base, z_ridge, half_w, y0, y1, material):
+    import bmesh
+    verts=[(cx-half_w,y0,z_base),(cx+half_w,y0,z_base),(cx,y0,z_ridge),
+           (cx-half_w,y1,z_base),(cx+half_w,y1,z_base),(cx,y1,z_ridge)]
+    faces=[(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)]
+    me=bpy.data.meshes.new(name); me.from_pydata(verts,[],faces); me.update()
+    ob=bpy.data.objects.new(name,me); scene.collection.objects.link(ob); ob.data.materials.append(material); return ob
+prism("RoofPrism", 0, 0, 3.45, 4.95, 2.65, -1.55, 2.55, texmat("RoofM",(0.20,0.24,0.34),(0.32,0.38,0.52),10))
+box("Chimney",(1.35,0.9,4.75),(0.55,0.55,1.4),BRICK)
 # surroundings per story: workbench with tools + brick stack + barrel + fence posts
 box("Workbench",(-3.6,-1.6,0.75),(2.4,0.9,0.18),WOOD)
 for i,(dx,dy) in enumerate([(-1.0,-0.3),(1.0,-0.3),(-1.0,0.3),(1.0,0.3)]):
@@ -88,29 +94,39 @@ for i in range(5):
     box(f"Fence{i}",(-4.5+i*2.2,3.6,0.7),(0.16,0.16,1.3),WOOD)
 box("FenceRail",(0,3.6,0.95),(9.2,0.1,0.14),WOOD)
 
-# character from GLB (rigged humanoid), scaled to 1.8m, beside wall pointing stance (static pose)
+# character from GLB (rigged humanoid), grouped + normalized to 1.8m at target spot
 char_root=None
 glb=P("Soldier.glb")
 if os.path.exists(glb):
+    from mathutils import Matrix
     before=set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=glb)
     new=[o for o in bpy.data.objects if o not in before]
     roots=[o for o in new if o.parent is None]
-    char_root=roots[0] if roots else new[0]
-    # measure bbox height then scale
+    grp=bpy.data.objects.new("CharGroup", None); scene.collection.objects.link(grp)
     bpy.context.view_layer.update()
-    mn=[1e9]*3; mx=[-1e9]*3
-    for o in new:
-        if o.type=='MESH':
-            for c in o.bound_box:
-                w=o.matrix_world @ Vector(c)
-                for i in range(3): mn[i]=min(mn[i],w[i]); mx[i]=max(mx[i],w[i])
-    h=max(mx[2]-mn[2],0.01); s=1.8/h
-    char_root.scale=(s,s,s)
+    for rt in roots:
+        mw=rt.matrix_world.copy()
+        rt.parent=grp
+        rt.matrix_parent_inverse=Matrix.Identity(4)
+        rt.matrix_world=mw
     bpy.context.view_layer.update()
-    char_root.location=(-2.9,-2.3,0)
-    char_root.rotation_euler=(0,0,math.radians(18))
-    print(f"GLB character imported: {len(new)} objects, height {h:.2f} -> scaled {s:.3f}")
+    def bbox(objs):
+        mn=[1e9]*3; mx=[-1e9]*3
+        for o in objs:
+            if o.type=='MESH':
+                for c in o.bound_box:
+                    w=o.matrix_world @ Vector(c)
+                    for i in range(3): mn[i]=min(mn[i],w[i]); mx[i]=max(mx[i],w[i])
+        return mn,mx
+    mn,mx=bbox(new); h=max(mx[2]-mn[2],0.01); sc=1.8/h
+    grp.scale=(sc,sc,sc); bpy.context.view_layer.update()
+    mn,mx=bbox(new)
+    cx=(mn[0]+mx[0])/2; cy=(mn[1]+mx[1])/2
+    grp.location=Vector((1.9-cx, -2.9-cy, -mn[2]))
+    grp.rotation_euler=(0,0,math.radians(18))
+    char_root=grp
+    print(f"GLB character grouped: {len(new)} objects, roots={len(roots)}, h={h:.2f} scale={sc:.3f}")
 else:
     print("GLB MISSING, primitives only")
 
