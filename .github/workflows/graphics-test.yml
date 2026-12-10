@@ -1,4 +1,4 @@
-name: Graphics test (Blender diorama textures)
+name: Graphics test (Paw prototype + Blender diorama)
 
 on:
   workflow_dispatch:
