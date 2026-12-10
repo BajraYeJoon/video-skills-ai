@@ -91,9 +91,6 @@ const grade = new ShaderPass({
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.13) * 43758.5453); }
     void main(){ vec4 c = texture2D(tDiffuse, vUv);
-      float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-      c.rgb = mix(vec3(luma), c.rgb, 1.32);
-      c.rgb = (c.rgb - 0.5) * 1.14 + 0.5;
       vec2 q = vUv - 0.5; q.x *= 0.5625;
       c.rgb *= 1.0 - uVig * smoothstep(0.18, 0.62, length(q));
       c.rgb += (h(vUv*1280.0) - 0.5) * 0.018;

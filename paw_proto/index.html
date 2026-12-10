@@ -300,11 +300,10 @@ window.renderAt = (t)=>{
   }
   scentGeo.attributes.position.needsUpdate=true;
   scentMat.opacity = 0.25+0.65*clamp01(sniff+ (walking?0.3:0));
-  // camera: wide -> slow push toward dog+human payoff framing
+  // camera: original Zack framing, gentle drift only (no zoom push)
   const drift = Math.sin(t*0.45)*0.7;
-  const push = smooth01((t-14)/8);
-  camera.position.set(6.8+drift-push*1.6, 3.4-push*0.9, 10.5-push*2.2);
-  camera.lookAt(0.2+push*0.3, 1.2-push*0.35, -1.2+push*0.5);
+  camera.position.set(6.8+drift, 3.4, 10.5);
+  camera.lookAt(0.2, 1.2, -1.2);
   renderer.render(scene,camera);
 };
 window.renderAt(0);
