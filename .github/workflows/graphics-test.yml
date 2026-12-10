@@ -16,18 +16,27 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq blender xvfb
           blender --version | head -2
-      - name: Render textured diorama frames
+      - name: Download CC0 assets (Soldier GLB character + PolyHaven textures)
+        run: |
+          mkdir -p assets_v2
+          curl -sSL -o assets_v2/Soldier.glb https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb
+          curl -sSL -o assets_v2/brick_4_diff_1k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_4/brick_4_diff_1k.jpg
+          curl -sSL -o assets_v2/brick_4_nor_gl_1k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_4/brick_4_nor_gl_1k.jpg
+          curl -sSL -o assets_v2/grass_ground_diff_1k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg
+          curl -sSL -o assets_v2/grass_ground_nor_gl_1k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_nor_gl_1k.jpg
+          ls -lh assets_v2/
+      - name: Render textured diorama v2 frames (GLB character + real textures)
         env:
           SAMPLES: '32'
           OUTPUT_DIR: ${{ github.workspace }}/diorama_frames
         run: |
           xvfb-run -a blender -b --factory-startup -noaudio \
-            -P blender_diorama_test.py \
+            -P blender_graphics_v2.py \
             -o ${{ github.workspace }}/diorama_frames/frame_ \
             -f 1 -f 60 -f 120
           ls -lh diorama_frames/
       - uses: actions/upload-artifact@v4
         with:
-          name: graphics-test-blender-diorama
+          name: graphics-test-blender-diorama-v2
           path: diorama_frames/*.png
           retention-days: 30
