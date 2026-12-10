@@ -82,9 +82,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: OpenHiggsfield pipeline logic test (mocked providers, $0)
-        working-directory: openhiggsfield
+      - name: Clone OpenHiggsfield + pipeline logic test (mocked providers, $0)
         run: |
+          git clone -q --depth 1 https://github.com/thehiggsfieldai/OpenHiggsfield openhiggsfield
+          cd openhiggsfield
           node scripts/test-story-films.mjs 2>&1 | tail -5
       - name: Live generation cost note
         run: |
