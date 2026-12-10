@@ -49,7 +49,6 @@ jobs:
           blender --version | head -2
           pip install --quiet "kokoro>=0.9.4" soundfile numpy
       - name: Generate voiceover (Kokoro male) + assemble REAL recorded SFX bed
-        working-directory: video-ai
         env:
           KOKORO_VOICE: ${{ inputs.voice }}
         run: |
@@ -61,32 +60,31 @@ jobs:
           RESOLUTION: ${{ inputs.resolution }}
           FRAME_END: ${{ inputs.frames }}
           SAMPLES: ${{ inputs.samples }}
-          OUTPUT_DIR: ${{ github.workspace }}/video-ai/frames
+          OUTPUT_DIR: ${{ github.workspace }}/frames
         run: |
           # resolution input is like "720x1280" — split in shell (no string-split in expressions)
           export RES_X="${RESOLUTION%x*}"; export RES_Y="${RESOLUTION#*x}"
           echo "Rendering ${RES_X}x${RES_Y} frames 1-${FRAME_END} @${SAMPLES} samples"
           if [ "${{ inputs.mode }}" = "stills" ]; then
             xvfb-run -a blender -b --factory-startup -noaudio \
-              -P video-ai/blender/door_pun_scene.py \
-              -o ${{ github.workspace }}/video-ai/frames/frame_ -f 110
+              -P blender/door_pun_scene.py \
+              -o ${{ github.workspace }}/frames/frame_ -f 110
           else
             xvfb-run -a blender -b --factory-startup -noaudio \
-              -P video-ai/blender/door_pun_scene.py \
-              -o ${{ github.workspace }}/video-ai/frames/frame_ -a
+              -P blender/door_pun_scene.py \
+              -o ${{ github.workspace }}/frames/frame_ -a
           fi
-          ls video-ai/frames | head -5; ls video-ai/frames | wc -l
+          ls frames | head -5; ls frames | wc -l
       - name: Encode MP4 (24fps, scale to 1080x1920) — video mode only
         if: ${{ inputs.mode == 'video' }}
         run: |
-          ffmpeg -y -framerate 24 -i video-ai/frames/frame_%04d.png \
+          ffmpeg -y -framerate 24 -i frames/frame_%04d.png \
             -vf scale=1080:1920:flags=lanczos \
             -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart \
-            video-ai/door_pun_3d_silent.mp4
-          ls -lh video-ai/door_pun_3d_silent.mp4
+            door_pun_3d_silent.mp4
+          ls -lh door_pun_3d_silent.mp4
       - name: Mix voiceover + recorded SFX (ducking + loudnorm) — video mode only
         if: ${{ inputs.mode == 'video' }}
-        working-directory: video-ai
         run: |
           bash audio/mix.sh door_pun_3d_silent.mp4 door_pun_3d_1080x1920.mp4 audio/vo.wav audio/sfx.wav
           ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames,codec_type,codec_name -show_entries format=duration,size -of default=noprint_wrappers=1 door_pun_3d_1080x1920.mp4
@@ -95,13 +93,13 @@ jobs:
         with:
           name: door-pun-3d-frames-check
           if-no-files-found: error
-          path: video-ai/frames/frame_0110.png
+          path: frames/frame_0110.png
           retention-days: 30
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.mode == 'video' }}
         with:
           name: door-pun-3d-1080x1920
           path: |
-            video-ai/door_pun_3d_1080x1920.mp4
-            video-ai/door_pun_3d_silent.mp4
+            door_pun_3d_1080x1920.mp4
+            door_pun_3d_silent.mp4
           retention-days: 30
