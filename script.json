@@ -1,0 +1,58 @@
+{
+  "title": "How do you open a locked door? (It's ajar.)",
+  "duration": 30.0,
+  "voice": "am_adam",
+  "speed": 1.0,
+  "lines": [
+    {
+      "id": "hook",
+      "start": 0.15,
+      "text": "How do you open a locked door... without the key?"
+    },
+    {
+      "id": "myth",
+      "start": 3.4,
+      "text": "Most people just push harder. Like that helps."
+    },
+    {
+      "id": "but",
+      "start": 7.0,
+      "text": "But this door? Just stubborn."
+    },
+    {
+      "id": "push",
+      "start": 10.1,
+      "text": "Pull. Push. Knock twice. Nothing."
+    },
+    {
+      "id": "beg",
+      "start": 13.2,
+      "text": "Come on... open sesame, buddy."
+    },
+    {
+      "id": "twist",
+      "start": 16.9,
+      "text": "Wait. Oh no. It's not locked."
+    },
+    {
+      "id": "pun",
+      "start": 20.1,
+      "text": "It's been... ajar. The whole time."
+    },
+    {
+      "id": "laugh",
+      "start": 22.9,
+      "text": "A jar. A door. Yeah, I know."
+    },
+    {
+      "id": "payoff",
+      "start": 25.2,
+      "text": "Some doors aren't locked. They're just ajar."
+    },
+    {
+      "id": "follow",
+      "start": 27.6,
+      "text": "Follow for more dumb jokes."
+    }
+  ]
+}
