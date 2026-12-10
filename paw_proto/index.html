@@ -7,7 +7,7 @@ canvas{display:block}
 <script type="importmap">
 {"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
 </script>
-</head><body><div id="stage"></div>
+</head><body><div id="stage"><div id="cap" style="position:absolute;left:0;right:0;top:1050px;text-align:center;font:800 44px Arial,sans-serif;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none"></div></div>
 <script type="module">
 import * as THREE from 'three';
 
@@ -300,12 +300,17 @@ window.renderAt = (t)=>{
   }
   scentGeo.attributes.position.needsUpdate=true;
   scentMat.opacity = 0.25+0.65*clamp01(sniff+ (walking?0.3:0));
-  // camera: original Zack framing, gentle drift only (no zoom push)
+  // camera: gentle drift + slow push toward dog/human payoff (custom engine v2 framing)
   const drift = Math.sin(t*0.45)*0.7;
-  camera.position.set(6.8+drift, 3.4, 10.5);
-  camera.lookAt(0.2, 1.2, -1.2);
+  const push = smooth01((t-14)/8);
+  camera.position.set(6.8+drift-push*1.6, 3.4-push*0.9, 10.5-push*2.2);
+  camera.lookAt(0.2+push*0.3, 1.2-push*0.35, -1.2+push*0.5);
+  const caps=[[0,'you open the door'],[6,'after a long day'],[12,'nose first'],[18,'a walking newspaper'],[25,'the bus, the market'],[33,'another dog entirely'],[42,'he reads you, layer by layer'],[52,'stress smells different'],[62,'a quiet health check'],[72,'still his person'],[79,'he is reading you']];
+  let capText=''; for(const c of caps){ if(t>=c[0]) capText=c[1]; }
+  const capEl=document.getElementById('cap'); if(capEl) capEl.textContent=capText;
   renderer.render(scene,camera);
 };
+window.DURATION = 84;
 window.renderAt(0);
 </script>
 </body></html>

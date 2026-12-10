@@ -1,0 +1,68 @@
+name: Render Paw custom-engine video (full, voiced)
+
+on:
+  workflow_dispatch:
+    inputs:
+      fps:
+        description: 'FPS'
+        type: string
+        default: '30'
+      voice:
+        description: 'Edge TTS voice'
+        type: choice
+        default: 'en-US-ChristopherNeural'
+        options: ['en-US-ChristopherNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-GB-RyanNeural', 'en-AU-WilliamNeural']
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: paw_proto/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps + Chromium + ffmpeg
+        working-directory: paw_proto
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Voiceover (Edge TTS, natural neural male/female)
+        working-directory: paw_proto
+        run: |
+          pip install -q edge-tts
+          python3 -c "import json; open('script_full.txt','w').write(' '.join(json.load(open('../whatif_armor/script.json'))) + chr(10))"
+          edge-tts --voice "${{ inputs.voice }}" --rate=-2% --file script_full.txt --write-media vo.mp3
+          ffmpeg -y -v error -i vo.mp3 -ar 48000 vo.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 vo.wav
+      - name: Render full video frames (custom Paw engine, SwiftShader)
+        working-directory: paw_proto
+        env:
+          GL: swiftshader
+        run: node render.mjs video paw_silent.mp4 ${{ inputs.fps }}
+      - name: Scale 1080x1920 + mux voice (loudnorm)
+        working-directory: paw_proto
+        run: |
+          ffmpeg -y -v error -i paw_silent.mp4 -i vo.wav \
+            -map 0:v -map 1:a \
+            -vf scale=1080:1920:flags=lanczos \
+            -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart \
+            -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 160k -shortest \
+            paw_dog_sniff_final.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,codec_type -show_entries format=duration,size -of default=noprint_wrappers=1 paw_dog_sniff_final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paw-dog-sniff-final
+          path: |
+            paw_proto/paw_silent.mp4
+            paw_proto/paw_dog_sniff_final.mp4
+          retention-days: 30
