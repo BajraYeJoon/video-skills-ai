@@ -1,0 +1,76 @@
+name: Render teardown lock video (GitHub heavy, 60fps-ready)
+
+on:
+  workflow_dispatch:
+    inputs:
+      fps:
+        description: 'FPS'
+        type: string
+        default: '30'
+      voice:
+        description: 'Edge TTS voice'
+        type: choice
+        default: 'en-US-ChristopherNeural'
+        options: ['en-US-ChristopherNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-GB-RyanNeural', 'en-AU-WilliamNeural']
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ffmpeg + clone teardown skill + build lock page
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          git clone -q --depth 1 https://github.com/elvarofficial/teardown teardown-skill
+          cd teardown-skill && npm install --no-audit --no-fund 2>&1 | tail -2
+          npm install-scripts approve esbuild 2>&1 | tail -2 || true
+          cd ${{ github.workspace }}
+          node teardown-skill/sims/build.mjs ./teardown_lock
+          ls -lh teardown-out/dist/
+      - name: Install capture deps (playwright chromium)
+        working-directory: teardown_lock
+        run: |
+          npm init -y >/dev/null 2>&1 || true
+          npm install --no-audit --no-fund playwright 2>&1 | tail -2
+          npx playwright install --with-deps chromium
+      - name: Voiceover (Edge TTS from lock script)
+        run: |
+          pip install -q edge-tts
+          python3 -c "import json; open('teardown_lock/script_full.txt','w').write(' '.join(json.load(open('whatif_armor/script.json'))) + chr(10))"
+          edge-tts --voice "${{ inputs.voice }}" --rate=-2% --file teardown_lock/script_full.txt --write-media teardown_lock/vo.mp3
+          ffmpeg -y -v error -i teardown_lock/vo.mp3 -ar 48000 teardown_lock/vo.wav
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 teardown_lock/vo.wav)
+          echo "VO duration: $DUR s"
+          echo "DURATION_S=$DUR" >> $GITHUB_ENV
+      - name: Capture frames (teardown SIM render loop, SwiftShader)
+        working-directory: teardown_lock
+        env:
+          FPS: ${{ inputs.fps }}
+          HTML_DIR: ${{ github.workspace }}/teardown-out/dist
+        run: node capture_video.mjs
+      - name: Scale 1080x1920 (blur pad) + mux voice
+        working-directory: teardown_lock
+        run: |
+          ffmpeg -y -v error -i lock_teardown_silent.mp4 -i vo.wav \
+            -filter_complex "[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=18:4[bg];[b]scale=1080:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]" \
+            -map "[v]" -map 1:a -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart \
+            -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 160k -shortest \
+            lock_teardown_final.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,codec_type -show_entries format=duration,size -of default=noprint_wrappers=1 lock_teardown_final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teardown-lock-final
+          path: |
+            teardown_lock/lock_teardown_silent.mp4
+            teardown_lock/lock_teardown_final.mp4
+          retention-days: 30
