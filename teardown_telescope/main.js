@@ -16,8 +16,9 @@ runSim(
       bg: '#0d1626', fov: 40, bloom: { strength: 0.55, radius: 0.55, threshold: 0.7 }, capture, exposure: 1.1,
     });
     const { scene, camera } = stage;
-    const pmrem = new THREE.PMREMGenerator(canvas.getContext('webgl2'));
+    const pmrem = new THREE.PMREMGenerator(stage.renderer ?? canvas.getContext('webgl2'));
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
 
     scene.add(new THREE.HemisphereLight(0x8fb4e8, 0x1c2b1a, 0.55));
     const moon = new THREE.DirectionalLight(0xdfeaff, 1.6);
