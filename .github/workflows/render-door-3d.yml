@@ -20,7 +20,7 @@ on:
       samples:
         description: 'Eevee TAA samples (16 fast / 32 final)'
         type: string
-        default: '32'
+        default: '16'
       mode:
         description: 'stills = frame 110 only (framing check) | video = full MP4'
         type: choice
@@ -36,7 +36,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     permissions:
       contents: read
     steps:
