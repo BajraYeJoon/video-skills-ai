@@ -1,0 +1,70 @@
+name: Render anatomy lock video (GitHub heavy)
+
+on:
+  workflow_dispatch:
+    inputs:
+      fps:
+        description: 'FPS'
+        type: string
+        default: '30'
+      voice:
+        description: 'Edge TTS voice'
+        type: choice
+        default: 'en-US-ChristopherNeural'
+        options: ['en-US-ChristopherNeural', 'en-US-GuyNeural', 'en-US-JennyNeural', 'en-GB-RyanNeural', 'en-AU-WilliamNeural']
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: anatomy_lock/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps + Chromium + ffmpeg
+        working-directory: anatomy_lock
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Build lock figure (light theme)
+        working-directory: anatomy_lock
+        run: node build.mjs --light
+      - name: Voiceover (Edge TTS from lock script)
+        run: |
+          pip install -q edge-tts
+          python3 -c "import json; open('anatomy_lock/script_full.txt','w').write(' '.join(json.load(open('whatif_armor/script.json'))) + chr(10))"
+          edge-tts --voice "${{ inputs.voice }}" --rate=-2% --file anatomy_lock/script_full.txt --write-media anatomy_lock/vo.mp3
+          ffmpeg -y -v error -i anatomy_lock/vo.mp3 -ar 48000 anatomy_lock/vo.wav
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 anatomy_lock/vo.wav)
+          echo "VO duration: $DUR s"
+          echo "DURATION_S=$DUR" >> $GITHUB_ENV
+      - name: Render frames (pose(t) capture, SwiftShader)
+        working-directory: anatomy_lock
+        env:
+          GL: swiftshader
+          FPS: ${{ inputs.fps }}
+        run: node render_video.mjs
+      - name: Scale 1080x1920 (blur pad) + mux voice
+        working-directory: anatomy_lock
+        run: |
+          ffmpeg -y -v error -i lock_silent.mp4 -i vo.wav \
+            -filter_complex "[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=18:4[bg];[b]scale=1080:-1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]" \
+            -map "[v]" -map 1:a -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart \
+            -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 160k -shortest \
+            lock_anatomy_final.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,codec_type -show_entries format=duration,size -of default=noprint_wrappers=1 lock_anatomy_final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anatomy-lock-final
+          path: anatomy_lock/lock_anatomy_final.mp4
+          retention-days: 30
