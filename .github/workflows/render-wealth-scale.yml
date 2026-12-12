@@ -71,7 +71,7 @@ jobs:
           "$CHROME_PATH" --version
 
       - name: Readcheck QA + render 1080p
-        working-directory: ${{ env.EXPLAINER_DIR }}
+        working-directory: ${{ runner.temp }}/explainer-video
         run: |
           mkdir -p "$GITHUB_WORKSPACE/wealth_scale/out"
           node core/build-film.mjs "$GITHUB_WORKSPACE/wealth_scale" \
