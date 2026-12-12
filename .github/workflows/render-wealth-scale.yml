@@ -20,7 +20,6 @@ concurrency:
 env:
   EXPLAINER_REPO: https://github.com/kaomei/explainer-video.git
   EXPLAINER_REF: dde4483be8b1276cc06ebeeaae5a454604dfe6f8
-  EXPLAINER_DIR: ${{ runner.temp }}/explainer-video
 
 jobs:
   render:
@@ -47,8 +46,10 @@ jobs:
 
       - name: Fetch explainer-video
         run: |
-          git clone --filter=blob:none "$EXPLAINER_REPO" "$EXPLAINER_DIR"
-          cd "$EXPLAINER_DIR"
+          DIR="$RUNNER_TEMP/explainer-video"
+          echo "EXPLAINER_DIR=$DIR" >> "$GITHUB_ENV"
+          git clone --filter=blob:none "$EXPLAINER_REPO" "$DIR"
+          cd "$DIR"
           git checkout "$EXPLAINER_REF"
           npm ci --no-audit --no-fund
           # Headless runners have no GPU: allow Chrome's software WebGL backend.
