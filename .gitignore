@@ -1,5 +1,6 @@
 node_modules/
 *.mp4
+!cave_a3/clips/*.mp4
 frames/
 frames_out/
 stills_out/

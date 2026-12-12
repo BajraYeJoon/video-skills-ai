@@ -1,0 +1,66 @@
+name: Assemble One Skill (A3 prehistoric cave)
+
+# The picture is generated in Google Flow (Veo 3.1 Lite) — no local model can
+# reproduce the A3 style. The three rendered clips are committed under
+# cave_a3/clips/, so CI only has to regenerate narration + SFX and do the
+# cut/mix/encode, which is the slow part on a low-end machine.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'cave_a3/**'
+      - '.github/workflows/render-cave-a3.yml'
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Python deps
+        run: pip install edge-tts
+
+      - name: Narration + SFX
+        working-directory: cave_a3
+        run: |
+          python3 src/tts.py
+          node src/sfx.mjs
+
+      - name: Cut, mix, encode
+        working-directory: cave_a3
+        env:
+          PYTHON: python3
+        run: node src/build_clips.mjs
+
+      - name: Probe + list deliverables
+        working-directory: cave_a3
+        run: |
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,channels \
+            -show_entries format=duration,size -of default=noprint_wrappers=1 out/one_skill_flow.mp4
+          cat out/SFX_LICENSES.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: one-skill-a3-cave
+          path: |
+            cave_a3/out/one_skill_flow.mp4
+            cave_a3/out/SFX_LICENSES.md
+            cave_a3/out/captions.ass
+          retention-days: 30

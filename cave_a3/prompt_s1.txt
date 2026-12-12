@@ -1,0 +1,17 @@
+Duration 8 seconds, 16:9 landscape, 24 fps, no speech, no music.
+
+STYLE ANCHOR: crude hand-drawn 2D animation, rough irregular black ink outlines, white filled round heads, thin black stick limbs, expressive simple cartoon eyes, brows and mouths, animal-hide clothing, earthy ochre and brown cave scenery, small warm orange fire accents, subtle paper grain. Flat 2D only. Full-bleed edge-to-edge artwork filling 100 percent of the 16:9 frame: strictly no white borders, no white margins, no paper edges, no card frame, no vignette.
+
+CAST (UGG only): UGG — adult male, 30s. Round white-filled head about one third of his total height, thin black stick limbs, three stiff triangular black hair spikes, heavy low brow, two dot eyes, flat deadpan mouth, stubble dots along the jaw, a chipped notch in his left ear. One-shoulder animal-hide tunic in earthy ochre with dark irregular spots and a jagged hem. A stick of charcoal tucked behind his right ear. Two non-colour identifiers: chipped left ear, three hair spikes.
+
+LOCATION / LAYOUT: interior of a prehistoric cave, lateral staging in 16:9. Red-ochre hand stencils sprayed on the left and upper wall. Frame right: a small fire pit with low orange flames and a warm glow on the wall. Frame left: two wooden spears leaning unused against the rock. Flat cave floor along the bottom third.
+
+OPENING STATE: UGG stands centre-left facing the wall on screen right, right arm raised, charcoal held between his fingers, close to the rock.
+
+TIMED ACTION: 0.0-1.0 s he presses the charcoal to the wall and draws the round head of a stick man, charcoal dust falls. 1.0-2.0 s he draws the body line and one arm. 2.0-3.0 s he draws both legs in two quick strokes. 3.0-3.6 s he steps back half a pace and looks at the unfinished stick man. 3.6-8.0 s deadpan hold; his eyes flick from the drawing to the fire, nothing else moves except the small flame flicker and two floating embers.
+
+PROP OWNERSHIP: charcoal starts behind his ear, is in his right hand from the first frame, and stays in his hand at the end. The drawn stick man is on the wall by 3.0 s and does not move.
+
+ENDING STATE: UGG stands half a pace further back, charcoal in his right hand, stick man fully drawn on the wall, fire flickering frame right.
+
+NEGATIVES: no visible text, subtitles, captions, logos, speech bubbles, colour swatches, UI; no extra humans; no duplicate spears or tools; no extra limbs; no photorealistic skin, no glossy 3D, no modern clothing or props; no camera pull-back that reveals a sheet edge or white margin; cast identity must not change.

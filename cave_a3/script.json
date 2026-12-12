@@ -1,0 +1,89 @@
+{
+  "title": "One Skill",
+  "style": "A3",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "duration": 24,
+  "voice": {
+    "name": "en-US-AndrewNeural",
+    "rate": "-6%",
+    "volume": "+0%"
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "start": 0,
+      "end": 8,
+      "vo": "Ugg had one skill: drawing stick men.",
+      "caption": [
+        "Ugg had one skill.",
+        "drawing stick men."
+      ]
+    },
+    {
+      "id": "s2",
+      "start": 8,
+      "end": 16,
+      "vo": "Then the fire moved them.",
+      "caption": [
+        "Then the fire",
+        "moved them."
+      ]
+    },
+    {
+      "id": "s3",
+      "start": 16,
+      "end": 24,
+      "vo": "The hunt could wait.",
+      "caption": [
+        "The hunt",
+        "could wait."
+      ]
+    }
+  ],
+  "sfx": [
+    {
+      "id": "wind",
+      "q": "cave wind ambience",
+      "start": 0,
+      "gain": 0.16
+    },
+    {
+      "id": "scratch",
+      "q": "charcoal pencil sketching",
+      "start": 1.9,
+      "gain": 0.55
+    },
+    {
+      "id": "whoosh",
+      "q": "fire whoosh flame",
+      "start": 8,
+      "gain": 0.55
+    },
+    {
+      "id": "crackle",
+      "q": "campfire crackling",
+      "start": 8.4,
+      "gain": 0.2
+    },
+    {
+      "id": "spear",
+      "q": "wooden spear drop impact",
+      "start": 16.3,
+      "gain": 0.45
+    },
+    {
+      "id": "murmur",
+      "q": "crowd murmur",
+      "start": 17.1,
+      "gain": 0.28
+    },
+    {
+      "id": "drum",
+      "q": "low drum hit",
+      "start": 22.2,
+      "gain": 0.5
+    }
+  ]
+}

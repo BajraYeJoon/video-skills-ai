@@ -1,0 +1,20 @@
+Duration 8 seconds, 16:9 landscape, 24 fps, no speech, no music.
+
+STYLE ANCHOR: crude hand-drawn 2D animation, rough irregular black ink outlines, white filled round heads, thin black stick limbs, expressive simple cartoon eyes, brows and mouths, animal-hide clothing, earthy ochre and brown cave scenery, small warm orange fire accents, subtle grain. Flat 2D only. The artwork bleeds to all four edges of the 16:9 frame; the cave wall continues past every edge.
+
+CAST (all three visible):
+UGG — adult male, 30s, round white-filled head about one third of his height, thin black stick limbs, stiff black hair spikes on the crown, heavy low brow, two dot eyes, flat deadpan mouth, stubble dots along the jaw, a chipped notch in his left ear, one-shoulder ochre hide tunic with dark spots and a jagged hem.
+TOPKNOT — adult, 40s, round white head, thin black stick limbs, black hair gathered into one bun on the crown, wide flat brow, two dot eyes, short ochre hide wrap, necklace of four pale bone beads.
+BEARD — elder, 50s, round white head, thin black stick limbs, bald crown with a side fringe, long pale square beard, thin scar over his right eyebrow, ochre hide vest.
+
+LOCATION / LAYOUT: wide shot of the same cave, lateral staging. Frame left: two wooden spears still leaning unused against the rock, untouched. Centre: a low fire pit with warm orange light. The cave wall behind carries the pale chalk-white stick-man drawing, dancing flat against the rock, lit warm from the fire. Red-ochre hand stencils on the far left wall.
+
+OPENING STATE: TOPKNOT and BEARD sit on the cave floor facing the wall with their backs to camera. UGG stands frame right, side-on, deadpan, charcoal dropped on the floor at his feet, both arms slightly out.
+
+TIMED ACTION: 0.0-1.8 s TOPKNOT and BEARD lean forward a little, heads tilted up at the dancing wall drawing, completely absorbed. 1.8-3.4 s UGG lifts both shoulders in a slow shrug, palms turned up, deadpan face toward camera. 3.4-8.0 s the wall drawing keeps dancing, the two seated figures never look away, the fire flickers, two embers drift.
+
+PROP OWNERSHIP: both spears stay planted frame left for the whole shot and are never touched or lifted. The charcoal lies at UGG's feet from the first frame and never moves. The chalk drawing stays flat on the wall plane.
+
+ENDING STATE: tribe still seated facing the wall, UGG holding the shrug, spears untouched, fire low.
+
+NEGATIVES: no torn paper edge, no cream deckled border, no paper margin, no white frame, no card edge, no vignette, no drop shadow around the picture; no visible text, subtitles, captions, logos, speech bubbles, UI; no extra humans; no duplicate figures or props; no extra limbs; no photorealistic skin, no glossy 3D, no modern clothing; no camera pull-back; cast identity must not change.
