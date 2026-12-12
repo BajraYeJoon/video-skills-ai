@@ -1,0 +1,121 @@
+name: Render Wealth Scale ($1M vs $1B)
+
+# explainer-video is pure code (Three.js/WebGL), but capture is heavy:
+# 25 s x 30 fps of realtime 3D at 1080p. CI builds the whole film.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'wealth_scale/**'
+      - '.github/workflows/render-wealth-scale.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wealth-scale-render
+  cancel-in-progress: true
+
+env:
+  EXPLAINER_REPO: https://github.com/kaomei/explainer-video.git
+  EXPLAINER_REF: dde4483be8b1276cc06ebeeaae5a454604dfe6f8
+  EXPLAINER_DIR: ${{ runner.temp }}/explainer-video
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Python deps
+        run: pip install edge-tts numpy scipy pillow
+
+      - name: Fetch explainer-video
+        run: |
+          git clone --filter=blob:none "$EXPLAINER_REPO" "$EXPLAINER_DIR"
+          cd "$EXPLAINER_DIR"
+          git checkout "$EXPLAINER_REF"
+          npm ci --no-audit --no-fund
+          # Headless runners have no GPU: allow Chrome's software WebGL backend.
+          sed -i 's/"--enable-webgl",/"--enable-webgl", "--enable-unsafe-swiftshader",/' core/render/browser.mjs
+          grep -n "enable-unsafe-swiftshader" core/render/browser.mjs
+
+      - name: Locate Chrome
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          elif command -v google-chrome-stable >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome-stable)" >> "$GITHUB_ENV"
+          elif command -v chromium >/dev/null; then
+            echo "CHROME_PATH=$(command -v chromium)" >> "$GITHUB_ENV"
+          else
+            npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome"
+            echo "CHROME_PATH=$(find "$RUNNER_TEMP/chrome" -type f -name chrome | head -1)" >> "$GITHUB_ENV"
+          fi
+          "$CHROME_PATH" --version
+
+      - name: Readcheck QA + render 1080p
+        working-directory: ${{ env.EXPLAINER_DIR }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/wealth_scale/out"
+          node core/build-film.mjs "$GITHUB_WORKSPACE/wealth_scale" \
+            --aspect 16:9 \
+            --fps 30 \
+            --out "$GITHUB_WORKSPACE/wealth_scale/out/wealth-16x9.mp4" \
+            --webp "$GITHUB_WORKSPACE/wealth_scale/out/wealth-16x9.webp" \
+            --poster "$GITHUB_WORKSPACE/wealth_scale/out/poster.webp"
+
+      - name: Verify the film
+        run: |
+          MP4="$GITHUB_WORKSPACE/wealth_scale/out/wealth-16x9.mp4"
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels \
+            -show_entries format=duration,size -of default=noprint_wrappers=1 "$MP4" | tee "$GITHUB_WORKSPACE/wealth_scale/out/probe.txt"
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$MP4")
+          python3 - "$DUR" <<'PY'
+          import sys
+          dur = float(sys.argv[1])
+          assert 24.5 <= dur <= 25.6, f"duration {dur} is not 25 s"
+          print(f"duration ok: {dur:.3f}s")
+          PY
+          ffmpeg -hide_banner -nostats -i "$MP4" -map 0:a -af ebur128 -f null - 2>&1 \
+            | grep -A2 "Integrated loudness" | tail -3 | tee "$GITHUB_WORKSPACE/wealth_scale/out/loudness.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wealth-scale-16x9
+          path: |
+            wealth_scale/out/wealth-16x9.mp4
+            wealth_scale/out/wealth-16x9.webp
+            wealth_scale/out/poster.webp
+            wealth_scale/out/captions.srt
+            wealth_scale/out/probe.txt
+            wealth_scale/out/loudness.txt
+          retention-days: 30
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view wealth-scale-latest >/dev/null 2>&1 \
+            || gh release create wealth-scale-latest \
+                 --title "Wealth Scale — \$1M vs \$1B" \
+                 --notes "25 s, 16:9, 1080p30 code-driven Three.js film: the \$1 million cube against the \$1 billion tower, narrated, captioned, Foley scored, -14 LUFS."
+          gh release upload wealth-scale-latest \
+            wealth_scale/out/wealth-16x9.mp4 \
+            wealth_scale/out/poster.webp \
+            --clobber

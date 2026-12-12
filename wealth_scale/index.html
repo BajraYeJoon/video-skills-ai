@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Billion Dollars, One Second at a Time</title>
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "/node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { ImprovedNoise } from "/node_modules/three/examples/jsm/math/ImprovedNoise.js";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { clamp, lerp, smoothstep, createRng } from "/core/runtime/motion.js";
+import {
+  createPhysicalWorld, PhysicalMaterials, drawMonumentType, drawPhysicalCaption,
+  drawBoringCorporateSlide, drawPaperTearOverlay
+} from "/core/runtime/physical-world.js";
+
+const captions = [
+  { start: 0.10, end: 3.40, text: "One million dollars: a cube you can stand beside." },
+  { start: 4.17, end: 5.80, text: "Ten million fills the lot." },
+  { start: 6.61, end: 8.65, text: "A hundred million clears the plaza." },
+  { start: 9.44, end: 11.95, text: "One billion is a thousand of those cubes." },
+  { start: 12.75, end: 15.00, text: "Stacked: a kilometre of gold." },
+  { start: 15.82, end: 20.30, text: "At a dollar a second, 31.7 years to count." },
+  { start: 21.09, end: 23.40, text: "The difference is scale." },
+];
+const st = new ExplainerStage({
+  id: "wealth-scale-skyscraper", title: document.title, duration: 25, bg: "#DCEAF7", captions,
+  events: [
+    { t: 1.40, sfx: "paper_flip" }, { t: 3.00, sfx: "pop" }, { t: 4.20, sfx: "whoosh" },
+    { t: 6.70, sfx: "data_tick" }, { t: 9.50, sfx: "riser" }, { t: 11.60, sfx: "sub_drop" },
+    { t: 12.80, sfx: "chime" }, { t: 16.00, sfx: "data_tick" }, { t: 17.40, sfx: "data_tick" },
+    { t: 20.40, sfx: "stamp" }, { t: 21.10, sfx: "chime" }, { t: 22.90, sfx: "whoosh" }
+  ]
+});
+st.meta.narration = "One million dollars is a gold cube you can stand beside. Ten million fills the lot. A hundred million clears the plaza. One billion is a thousand of those cubes. Stacked, it is a kilometre of gold. And at one dollar per second, it takes thirty-one point seven years to count. The difference is scale.";
+st.meta.bgm = "bento_warm";
+// Physical-world's canvas contract tracks live aspect changes on the stage.
+Object.defineProperties(st, { width: { get: () => st.W }, height: { get: () => st.H } });
+st.minimalHud = new URLSearchParams(location.search).get("hud") !== "1";
+const world = createPhysicalWorld("stratosphere-noon", { fov: 40, shadowSpan: 21, fogDensity: 0.008 });
+const { scene, camera, sun } = world;
+world.floor.scale.setScalar(5);
+world.hemi.intensity = 0.58;
+// The polished bullion reflects the blue sky, the colonnade and the pale
+// paving, including at pavement height where the skyline is out of view.
+const surround = document.createElement("canvas");
+surround.width = 512; surround.height = 256;
+const env = surround.getContext("2d");
+const daylight = env.createLinearGradient(0,0,0,256);
+for (const [stop,color] of [[0,"#628cb7"],[0.45,"#bbd6ef"],[0.49,"#ffffff"],
+  [0.51,"#73818a"],[0.63,"#b0afa7"],[1,"#f7ecd5"]]) daylight.addColorStop(stop,color);
+env.fillStyle=daylight; env.fillRect(0,0,512,256);
+env.fillStyle="#545953"; env.fillRect(65,120,153,16);
+for(let x=65;x<218;x+=12) { env.fillStyle="#e8e4d8"; env.fillRect(x,119,7,19); }
+env.fillStyle="#fcf4db"; env.fillRect(335,62,28,65);
+const reflection = new THREE.CanvasTexture(surround);
+reflection.mapping = THREE.EquirectangularReflectionMapping;
+reflection.colorSpace = THREE.SRGBColorSpace;
+scene.environment = reflection;
+scene.environmentIntensity = 0.94;
+sun.target.position.set(1, 12, -4);
+sun.position.set(43, 77, 36);
+sun.shadow.camera.far = 148;
+sun.shadow.camera.top = 43;
+sun.shadow.camera.bottom = -43;
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun.target);
+
+const gold = PhysicalMaterials.brushedMetal("#dfa83e", 0.74, 0.25);
+const ceramic = PhysicalMaterials.matteCeramic("#FFFFFF");
+const limestone = PhysicalMaterials.stone("#d4d6d2");
+const glazing = PhysicalMaterials.brushedMetal("#28465e", 0.55, 0.29);
+const joints = PhysicalMaterials.stone("#96a7aa");
+const unit = new THREE.BoxGeometry();
+function mesh(geo, material, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function solid(mat, x, base, z, w, h, d, bevel = 0.04) {
+  return mesh(new RoundedBoxGeometry(w, h, d, 2, bevel), mat, x, base + h / 2, z);
+}
+// Repeated construction details share geometry, material and a shadow draw call.
+function boxes(mat, parts) {
+  const batch = new THREE.InstancedMesh(unit, mat, parts.length);
+  const pose = new THREE.Object3D();
+  parts.forEach(([x, y, z, w, h, d], i) => {
+    pose.position.set(x, y, z);
+    pose.scale.set(w, h, d);
+    pose.updateMatrix();
+    batch.setMatrixAt(i, pose.matrix);
+  });
+  batch.castShadow = batch.receiveShadow = true;
+  scene.add(batch);
+}
+
+const paving = [];
+for (let i = -8; i <= 8; i++) {
+  paving.push([i * 3.2, 0.006, -1, 0.013, 0.006, 48], [0, 0.006, i * 3.2, 52, 0.006, 0.013]);
+}
+boxes(joints, paving);
+const colonnade = [];
+for (let i = 0; i < 32; i++) colonnade.push([-28 + i * 1.65, 1.25, -16, 0.28, 2.5, 1.15]);
+colonnade.push([-2.4, 2.57, -16, 53, 0.22, 1.9]);
+boxes(limestone, colonnade);
+
+const towerX = 7.8, towerZ = -5.2, footprintScale = 1.6;
+const cubeX = -1.2, blockX = 1.0, midX = 4.2;
+const unitBase = 0.14;
+const baseParts = [];
+for (const [x, z, w] of [[cubeX, 1, 1.35], [blockX, 0, 2.45], [midX, -0.6, 3.65], [towerX, towerZ, 5.4 * footprintScale]]) {
+  baseParts.push([x, 0.07, z, w, 0.14, w]);
+}
+boxes(limestone, baseParts);
+solid(gold, cubeX, unitBase, 1, 1, 1, 1);
+const midWidth = Math.sqrt(10);
+function bullionLot(x,z,width,rows,courseHeight) {
+  const bar = new RoundedBoxGeometry(width/2-0.012,courseHeight-0.012,width-0.012,3,0.043);
+  const stack = new THREE.InstancedMesh(bar,gold,rows*2);
+  const pose = new THREE.Object3D();
+  for (let row=0;row<rows;row++) for (let side=0;side<2;side++) {
+    const offset=(side-0.5)*width/2;
+    pose.rotation.y=row%2*Math.PI/2;
+    pose.position.set(x+(row%2?0:offset),unitBase+(row+0.5)*courseHeight,z+(row%2?offset:0));
+    pose.updateMatrix(); stack.setMatrixAt(2*row+side,pose.matrix);
+  }
+  stack.castShadow=stack.receiveShadow=true; scene.add(stack);
+}
+bullionLot(blockX,0,2,5,0.5);
+bullionLot(midX,-0.6,midWidth,10,1);
+
+// Enamel fronts and gold denominations identify the three adjacent bullion lots.
+const slate = PhysicalMaterials.stone("#1E293B");
+function monolithFace(x, z, width, height, denomination) {
+  const front = z + width / 2;
+  solid(slate, x, unitBase, front, width * 0.96, height, 0.07);
+  solid(gold, x, unitBase + height - 0.06, front, width, 0.06, 0.09);
+  const plate = document.createElement("canvas");
+  plate.width = 512; plate.height = 192;
+  const g = plate.getContext("2d");
+  g.font = "bold 152px Georgia";
+  g.fillStyle = "#FFE096";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(denomination, 256, 98, 484);
+  const map = new THREE.CanvasTexture(plate);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const inscription = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.90, width * 0.90 * 192/512),
+    new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+  inscription.position.set(x, unitBase + height - width * 0.28, front + 0.04);
+  scene.add(inscription);
+}
+monolithFace(cubeX, 1, 1, 1, "$1M");
+monolithFace(blockX, 0, 2, 2.5, "$10M");
+monolithFace(midX, -0.6, midWidth, 10, "$100M");
+// A struck sun mark distinguishes the bullion from the ceramic cladding.
+const die = PhysicalMaterials.brushedMetal("#9c7136",0.70,0.40);
+const seal = mesh(new THREE.CylinderGeometry(0.087,0.087,0.007,32),die,cubeX,0.42,1.540);
+seal.rotation.x = Math.PI / 2;
+const sunburst = new THREE.InstancedMesh(unit,gold,12);
+const ray = new THREE.Object3D();
+for(let i=0;i<12;i++) {
+  const a=i*Math.PI/6;
+  ray.position.set(cubeX+0.046*Math.sin(a),0.42+0.046*Math.cos(a),1.546);
+  ray.rotation.z=-a; ray.scale.set(0.005,0.032,0.004); ray.updateMatrix();
+  sunburst.setMatrixAt(i,ray.matrix);
+}
+sunburst.castShadow=sunburst.receiveShadow=true; scene.add(sunburst);
+
+// The observer's bent arm and separated legs stay legible at pavement height.
+const bronze = PhysicalMaterials.brushedMetal("#454643", 0.38, 0.52);
+const person = new THREE.Group();
+person.position.set(cubeX - 1.04, 0, 1.34);
+scene.add(person);
+function limb(a, b, radius) {
+  const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+  const axis = end.clone().sub(start);
+  const part = mesh(new THREE.CapsuleGeometry(radius, Math.max(0.01, axis.length() - radius * 2), 3, 8),
+    bronze, 0, 0, 0, person);
+  part.position.copy(start).lerp(end, 0.5);
+  part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize());
+}
+limb([-0.07, 0.025, 0.02], [-0.025, 0.32, 0], 0.036);
+limb([0.08, 0.025, -0.05], [0.025, 0.32, 0], 0.035);
+limb([0, 0.28, 0], [0.007, 0.54, 0], 0.081);
+limb([-0.06, 0.48, 0], [-0.09, 0.31, 0.025], 0.024);
+limb([0.065, 0.48, 0], [0.12, 0.39, 0.01], 0.024);
+limb([0.12, 0.39, 0.01], [0.16, 0.46, 0.02], 0.021);
+mesh(new THREE.SphereGeometry(0.062, 16, 12), bronze, 0.008, 0.591, 0, person);
+
+// Widen the architectural envelope around the original stepped tower.
+const tiers = [[4.6, 34], [3.6, 16], [2.48, (1000 - 4.6 ** 2 * 34 - 3.6 ** 2 * 16) / 2.48 ** 2]];
+let roof = unitBase;
+const fins = [], cornices = [], windows = [], cornerPiers = [];
+for (const [coreWidth, h] of tiers) {
+  const w = coreWidth * footprintScale;
+  solid(glazing, towerX, roof, towerZ, w, h, w, 0.085);
+  const y = roof + h / 2;
+  for (let i = 0; i <= 8; i++) {
+    const offset = (i / 8 - 0.5) * (w - 0.22);
+    fins.push([towerX + offset, y, towerZ + w / 2, 0.14, h, 0.19],
+      [towerX + offset, y, towerZ - w / 2, 0.14, h, 0.19],
+      [towerX + w / 2, y, towerZ + offset, 0.19, h, 0.14],
+      [towerX - w / 2, y, towerZ + offset, 0.19, h, 0.14]);
+  }
+  for (let floor = 1; floor < h; floor += 0.91) {
+    windows.push([towerX, roof + floor, towerZ, w + 0.045, 0.10, w + 0.045]);
+  }
+  for (const sx of [-1,1]) for (const sz of [-1,1]) {
+    cornerPiers.push([towerX+sx*(w/2-0.055), y, towerZ+sz*(w/2-0.055), 0.26,h+0.50,0.26]);
+  }
+  cornices.push([towerX, roof + h - 0.25, towerZ, w + 0.25, 0.45, w + 0.25]);
+  roof += h;
+}
+boxes(ceramic, fins);
+boxes(limestone, windows);
+boxes(gold, cornices);
+boxes(ceramic, cornerPiers);
+solid(gold, towerX, roof, towerZ, 1.12, 1.4, 1.12, 0.06);
+const lantern = [];
+for(let i=-2;i<=2;i++) {
+  const h=0.80+(2-Math.abs(i))*0.45;
+  lantern.push([towerX+i*0.34,roof+h/2,towerZ,0.16,h,1.62],
+    [towerX,roof+h/2,towerZ+i*0.34,1.62,h,0.16]);
+}
+boxes(ceramic,lantern);
+mesh(new THREE.ConeGeometry(0.17, 3.6, 12), gold, towerX, roof + 3.2, towerZ);
+
+// Each cloud is a finite 3D density volume. Sample optical depth along the
+// camera ray and towards the sun so the crane can travel between lit layers.
+const noise = new ImprovedNoise(), n = 48, density = new Uint8Array(n ** 3);
+for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  const a = x / n, b = y / n, c = z / n;
+  density[x + n * (y + n * z)] = Math.round(255 * clamp(0.5 +
+    noise.noise(a * 5 + 1.7, b * 4, c * 5) * 0.53 + noise.noise(a * 13, b * 11, c * 13) * 0.22));
+}
+const tex = new THREE.Data3DTexture(density, n, n, n);
+tex.format = THREE.RedFormat;
+tex.minFilter = tex.magFilter = THREE.LinearFilter;
+tex.unpackAlignment = 1;
+tex.needsUpdate = true;
+const cloudMaterial = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3, transparent: true, depthWrite: false,
+  uniforms: { field: { value: tex } },
+  vertexShader: `
+    out vec3 localEye, surface;
+    void main() {
+      localEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
+      surface = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }`,
+  fragmentShader: `
+    precision highp sampler3D;
+    uniform sampler3D field;
+    in vec3 localEye, surface;
+    out vec4 fragColor;
+    float cloud(vec3 p) {
+      float edge = 1. - dot(p * 1.95, p * 1.95);
+      return max(0., edge + (texture(field, p + .5).r - .54) * 2.5 - .25);
+    }
+    void main() {
+      vec3 ray = normalize(surface - localEye);
+      vec3 farPlane = max((vec3(-.5)-surface)/(ray+1e-7), (vec3(.5)-surface)/(ray+1e-7));
+      float stepLen = min(farPlane.x, min(farPlane.y, farPlane.z)) / 28.;
+      vec3 p = surface + ray * stepLen * .5;
+      float a = 0.; float sunlight = 0.;
+      for (int i=0; i<28; i++) {
+        float d = cloud(p);
+        float da = (1. - exp(-d * stepLen * 8.)) * (1. - a);
+        float light = clamp(.72 + (d-cloud(p+vec3(.05,.16,.04)))*.7 + p.y*.5, 0., 1.);
+        sunlight += da * light;
+        a += da; p += ray * stepLen;
+      }
+      if (a < .008) discard;
+      vec3 scatter = mix(vec3(.64,.76,.85), vec3(1.,.985,.96), clamp(sunlight/max(.001,a),0.,1.));
+      fragColor = vec4(scatter, a);
+    }`
+});
+const cloudBanks = [
+  [-16, 21, -33, 61, 9, 15], [19, 34, -15, 30, 9, 12], [-12, 43, -26, 34, 9, 16],
+  [17, 47, 0, 25, 7, 7], [2, 50, -28, 49, 10, 18], [30, 55, -17, 27, 7, 13],
+  [-25, 42, -52, 82, 12, 22], [37, 44, -44, 65, 14, 22]
+].map(([x,y,z,w,h,d]) => {
+  const bank = new THREE.Mesh(unit, cloudMaterial);
+  bank.position.set(x,y,z);
+  bank.scale.set(w,h,d);
+  scene.add(bank);
+  return { bank, x };
+});
+
+// Hazy folded ridgelines anchor the horizon under the cloud deck.
+const rng = createRng(92);
+for (let ridge = 0; ridge < 2; ridge++) {
+  const pos = [], index = [];
+  for (let i = 0; i <= 110; i++) {
+    const x = i * 4 - 220, z = -57 - ridge * 22;
+    pos.push(x, -0.3, z, x, 3 + ridge * 2 + 1.3 * Math.sin(i * 0.24 + ridge) + rng() * 1.2, z);
+    if (i) { const k = i * 2; index.push(k - 2, k, k - 1, k, k + 1, k - 1); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: ridge ? "#b1c7dc" : "#96b0c2" })));
+}
+
+const shots = [
+  // Time, focal point, eye offset. Follow the same avenue from pavement to spire.
+  [1.4, [cubeX - 0.35, 0.60, 1], [-2.8, 0.98, 4.4]],
+  [3.6, [cubeX + 0.10, 0.78, 0.9], [-3.6, 1.15, 5.6]],
+  [5.2, [blockX, 2.1, 0], [-5.5, 2.4, 10]],
+  [8.0, [midX, 5.6, -0.6], [-12, 5, 24]],
+  [10.2, [towerX, roof * 0.45, towerZ], [-39, 12, 83]],
+  [13.0, [towerX, roof * 0.50, towerZ], [-40, 13, 82]],
+  [17.0, [towerX, roof * 0.54, towerZ], [-40, 13, 82]],
+  [20.5, [towerX, roof * 0.58, towerZ], [-24, 6, 50]],
+  // Final reveal: pull back until the whole kilometre fits, the cube left at its feet.
+  [23.0, [towerX, roof * 0.38, towerZ], [-34, 3, 118]],
+  [25.0, [towerX, roof * 0.40, towerZ], [-35, 3, 120]]
+];
+const path = column => new THREE.CatmullRomCurve3(shots.map(s => new THREE.Vector3(...s[column])));
+const focusPath = path(1), eyePath = path(2), focus = new THREE.Vector3(), eye = new THREE.Vector3();
+function stageCamera(t) {
+  const seg = shots.findIndex((key, i) => i > 0 && t <= key[0]);
+  const i = seg < 0 ? shots.length - 1 : seg;
+  const u = (i - 1 + clamp((t - shots[i-1][0]) / (shots[i][0] - shots[i-1][0]))) / (shots.length - 1);
+  focusPath.getPoint(u, focus);
+  eyePath.getPoint(u, eye);
+  const reveal = smoothstep(9.8, 12, t);
+  const distance = st.isPortrait ? lerp(1.46, 1.12, reveal) : 1;
+  camera.position.copy(eye).multiplyScalar(distance).add(focus);
+  camera.lookAt(focus);
+  camera.setViewOffset(st.W, st.H, -st.W * (st.isPortrait ? 0 : 0.22) * reveal,
+    -st.H * lerp(st.isPortrait ? 0.018 : 0.005, st.isPortrait ? 0.12 : 0.025, smoothstep(20.3, 25, t)) * reveal, st.W, st.H);
+}
+
+function slide(ctx, w, h, t) {
+  drawBoringCorporateSlide(ctx, w, h, {
+    title: "Wealth Distribution Overview", subtitle: "Finance Committee · Quarterly briefing",
+    bullets: ["• Compare the distribution across four asset tiers.", "• Values reported in US dollars."],
+    chartProgress: smoothstep(0.12, 1.12, t)
+  });
+  // Continue the helper's terminal tangent until the line exits the paper.
+  const p = smoothstep(1.12, 1.4, t);
+  if (p > 0) {
+    const portrait = h > w, pad = portrait ? 76 : 120, bh = portrait ? 520 : 390;
+    const x = w - pad - 28, y = (portrait ? 620 : 490) - 0.95 * bh - 54;
+    const slope = (26 + 3.6 / 0.65 * bh * 1.95) / (w - 2 * pad - 56);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + p * (y + 8) / slope, y - p * (y + 8));
+    ctx.strokeStyle = "#DC2626"; ctx.lineWidth = 5; ctx.stroke();
+  }
+}
+st.start(t => {
+  if (t < 1.4) { slide(st.ctx, st.W, st.H, t); return; }
+  stageCamera(t);
+  cloudBanks.forEach(({ bank, x }, i) => { bank.position.x = x + Math.sin(t * 0.07 + i) * 0.85; });
+  world.renderToStage(st, { bgTop: "#588fbe", bgBottom: "#DCEAF7" });
+  if (t < 1.88) {
+    drawPaperTearOverlay(st.ctx, st.W, st.H, (t - 1.4) / 0.48, (ctx, w, h) => slide(ctx, w, h, t));
+    return;
+  }
+  const cue = captions.find(c => t >= c.start && t < c.end);
+  if (cue) drawPhysicalCaption(st, cue.text, world.preset);
+  const summit = t >= 9.44;
+  const headline = summit ? "$1,000,000,000" : t < 4.17 ? "$1 million" : t < 6.61 ? "$10 million" : "$100 million";
+  drawMonumentType(st, {
+    text: headline, subtext: summit && t >= 21.0 ? "1,000 cubes · 31.7 years" : "",
+    x: st.safe.left + 8, y: st.safe.top + 12,
+    size: summit ? (st.isPortrait ? 116 : 144) : (st.isPortrait ? 74 : 88),
+    subSize: st.isPortrait ? 54 : 62, serif: true,
+    maxWidth: st.safe.w * (st.isPortrait ? 0.98 : 0.59),
+    color: "#0F172A", subColor: "#0F172A", alpha: 1
+  });
+});
+</script>
+</body>
+</html>
