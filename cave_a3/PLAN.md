@@ -1,9 +1,9 @@
 # Phase A — Director's Proposal
 ## "One Skill" · A3 Prehistoric Hand-Drawn / Dark Comedy
 
-**Runtime** 10.0 s · **Format** 16:9 · 1920×1080 · 30 fps
+**Runtime** 24.0 s · **Format** 16:9 · 1920×1080 · 30 fps
 **Source** kaomei/stickman-video-director (the trending repo this skill ships from)
-**Engine used for output** A3 visual contract, executed with a deterministic SVG/FFmpeg renderer because the brief requires a finished MP4, Edge TTS narration and Openverse SFX, not model prompts.
+**Engine used for output** A3 is a Model Engine style: picture generated in Google Flow (Veo 3.1 Lite, 720p, 8 s per shot, three shots), assembled locally with Edge TTS narration and Openverse SFX. No code renderer can reproduce A3.
 
 ### Core message
 The tool is not the talent. A caveman with one crude skill gets replaced by the fire that animates his drawings — and the tribe stops hunting to watch. Fictional analogy about creative tooling, not a claim about history.
@@ -19,9 +19,9 @@ The tool is not the talent. A caveman with one crude skill gets replaced by the 
 Single cave wall, full-bleed. Charcoal stick starts behind Ugg's ear → in his hand in S1 → dropped at his feet in S3. Two spears lean unused at frame-left from S1, untouched to the end. Fire pit frame-right, flame is the only warm accent.
 
 ### Beats
-1. **0.00–3.30** Ugg draws a stick man on the cave wall, tongue between teeth. Scratch, no reward.
-2. **3.30–6.60** Firelight flares. The drawing swings its limbs by itself. Ugg freezes.
-3. **6.60–10.00** Wider: the tribe sits facing the wall, backs to the spears. Ugg shrugs. Drum button.
+1. **0.00–8.00** Ugg draws a stick man on the cave wall, tongue between teeth. Scratch, no reward.
+2. **8.00–16.00** Firelight flares. The drawing swings its limbs by itself. Ugg freezes.
+3. **16.00–24.00** Wider: the tribe sits facing the wall, backs to the spears. Beard shrugs. Drum button.
 
 ### Voice profile
 Adult male, General American, warm low-mid baritone, clean close studio recording, deadpan conversational delivery, restrained pitch movement, slow steady pace. **Edge TTS en-US-AndrewNeural, rate -6%.** External master, off-screen narrator; no native speech in picture.
